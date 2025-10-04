@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title> To-Do App</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: #f0f2f5;
+      font-size: 2rem;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      height: 100vh;
+    }
+
+    .todo-container {
+      width: 90%;
+      max-width: 1400px; /* huge but still centered */
+      min-height: 600px;
+      margin-top: 40px;
+      padding: 40px;
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    h3 {
+      font-size: 2.5rem;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .input-group input {
+      font-size: 2rem;
+      padding: 18px;
+      height: auto;
+    }
+
+    .btn-primary {
+      font-size: 2rem;
+      padding: 18px 28px;
+    }
+
+    .todo-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 0;
+      border-bottom: 2px solid #ddd;
+      font-size: 2rem;
+    }
+
+    .todo-item:last-child {
+      border-bottom: none;
+    }
+
+    .todo-actions button {
+      margin-left: 12px;
+      font-size: 1.8rem;
+      padding: 12px 20px;
+      border-radius: 10px;
+    }
+
+    .edit-input {
+      width: 100%;
+      font-size: 2rem;
+      padding: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="todo-container">
+    <h3>📝To-Do List</h3>
+    <div class="input-group mb-4">
+      <input id="todo-input" type="text" class="form-control" placeholder="Enter a task" />
+      <button class="btn btn-primary" onclick="addTodo()">Add</button>
+    </div>
+    <ul id="todo-list" class="list-unstyled"></ul>
+  </div>
+
+  <script>
+    let todos = [];
+
+    async function fetchTodos() {
+      const res = await fetch("http://localhost:3000/todos");
+      todos = await res.json();
+      renderTodos();
+    }
+
+    function renderTodos() {
+      const list = document.getElementById("todo-list");
+      list.innerHTML = "";
+      todos.forEach((todo, index) => {
+        const li = document.createElement("li");
+        li.className = "todo-item";
+
+        if (todo.editing) {
+          li.innerHTML = `
+            <input class="form-control edit-input" type="text" value="${todo.ItemDescription}" 
+              onkeyup="updateTodoText(event, ${index})" />
+            <div class="todo-actions">
+              <button class="btn btn-success" onclick="saveTodo(${todo.id}, ${index})">Save</button>
+            </div>
+          `;
+        } else {
+          li.innerHTML = `
+            <span>${todo.ItemDescription}</span>
+            <div class="todo-actions">
+              <button class="btn btn-warning" onclick="editTodo(${index})">Edit</button>
+              <button class="btn btn-danger" onclick="deleteTodo(${todo.id})">Delete</button>
+            </div>
+          `;
+        }
+        list.appendChild(li);
+      });
+    }
+
+    async function addTodo() {
+      let value = document.getElementById("todo-input");
+      if (!value.value.trim()) return;
+      const res = await fetch("http://localhost:3000/add-item", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: value.value }),
+      });
+      const newTodo = await res.json();
+      todos.push({ id: newTodo.id, ItemDescription: newTodo.text });
+      value.value = "";
+      renderTodos();
+    }
+
+    async function deleteTodo(id) {
+      await fetch(`http://localhost:3000/delete-item/${id}`, {
+        method: "DELETE",
+      });
+      todos = todos.filter((todo) => todo.id !== id);
+      renderTodos();
+    }
+
+    function editTodo(index) {
+      todos[index].editing = true;
+      renderTodos();
+    }
+
+    function updateTodoText(event, index) {
+      todos[index].ItemDescription = event.target.value;
+    }
+
+    async function saveTodo(id, index) {
+      await fetch(`http://localhost:3000/update-item/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: todos[index].ItemDescription }),
+      });
+      todos[index].editing = false;
+      renderTodos();
+    }
+
+    fetchTodos();
+  </script>
+</body>
+</html>
